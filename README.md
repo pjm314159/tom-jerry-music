@@ -62,7 +62,7 @@ cp .env.example .env
 
 1. **创建存储桶**：R2 Object Storage → 创建存储桶（例如 `tom-jerry-music`）。
 2. **开启公开访问**：进入存储桶 → Settings → Public access → 开启 **R2.dev subdomain**（或绑定自定义域名），复制公开地址。
-   - 如果对象前缀使用默认的 `audio`，公开地址形如 `https://pub-xxxxxxxxxxxx.r2.dev/`，那么 `R2_PUBLIC_BASE_URL` 应填 `https://pub-xxxxxxxxxxxx.r2.dev/audio/`（必须以 `/` 结尾）。
+   - 公开地址形如 `https://pub-xxxxxxxxxxxx.r2.dev/`。`R2_PUBLIC_BASE_URL` 直接填桶根地址即可，构建与上传脚本会自动拼接 `R2_KEY_PREFIX`（默认 `audio`，即实际音频根地址为 `https://pub-xxxxxxxxxxxx.r2.dev/audio/`）；如果填写时已经带了 `/audio/`，不会重复拼接。
 3. **创建 API 令牌**：R2 → Manage R2 API Tokens → 创建令牌，权限选择「对象读和写」，范围限定到上面的桶，记下 Access Key ID / Secret Access Key。
 4. **填写 `.env`**：
 
@@ -72,7 +72,7 @@ cp .env.example .env
    R2_SECRET_ACCESS_KEY=...
    R2_BUCKET=tom-jerry-music
    R2_KEY_PREFIX=audio
-   R2_PUBLIC_BASE_URL=https://pub-xxxxxxxxxxxx.r2.dev/audio/
+   R2_PUBLIC_BASE_URL=https://pub-xxxxxxxxxxxx.r2.dev/
    ```
 
 5. **上传音频**：
@@ -83,7 +83,7 @@ cp .env.example .env
    pnpm upload:r2 --force     # 强制全部重传
    ```
 
-   脚本会并发上传 `public/audio/**` 到 `<R2_KEY_PREFIX>/**`，MP3 带 30 天缓存头，`manifest.json` 不缓存。上传完成后确认 `R2_PUBLIC_BASE_URL + manifest.json` 能在浏览器访问。
+   脚本会并发上传 `public/audio/**` 到 `<R2_KEY_PREFIX>/**`，MP3 带 30 天缓存头，`manifest.json` 不缓存。例如前缀为 `audio` 时，确认 `https://pub-xxxxxxxxxxxx.r2.dev/audio/manifest.json` 能在浏览器访问。
 
 6. **可选：配置 CORS**（下载按钮的 fetch blob 需要；不配置也能播放，下载会退化为新标签页打开）。在 R2 桶 → Settings → CORS Policy 填入：
 
@@ -110,11 +110,11 @@ cp .env.example .env
 
 - 网页：仓库 → Settings → Secrets and variables → Actions → **Variables** → New repository variable
   - Name：`R2_PUBLIC_BASE_URL`
-  - Value：与本地 `.env` 中相同的值，例如 `https://pub-xxxxxxxxxxxx.r2.dev/audio/`
+  - Value：与本地 `.env` 中相同的值，例如 `https://pub-xxxxxxxxxxxx.r2.dev/`
 - 或命令行：
 
   ```bash
-  gh variable set R2_PUBLIC_BASE_URL -b "https://pub-xxxxxxxxxxxx.r2.dev/audio/" --repo pjm314159/tom-jerry-music
+  gh variable set R2_PUBLIC_BASE_URL -b "https://pub-xxxxxxxxxxxx.r2.dev/" --repo pjm314159/tom-jerry-music
   ```
 
 构建时 `vite.config.ts` 会读取 `R2_PUBLIC_BASE_URL`（构建环境变量或 `.env`）注入前端；`VITE_BASE` 由 workflow 设为 `/<仓库名>/`，本地默认 `/`。
@@ -153,7 +153,7 @@ tom-jerry-music/
 
 ## 常见问题
 
-- **点击播放提示音频地址不可用**：检查 `R2_PUBLIC_BASE_URL` 是否已配置（本地 `.env`、GitHub 仓库 Variables）、是否以 `/` 结尾、桶是否开启公开访问、`pnpm upload:r2` 是否上传成功。
+- **点击播放提示音频地址不可用**：检查 `R2_PUBLIC_BASE_URL` 是否已配置（本地 `.env`、GitHub 仓库 Variables）、桶是否开启公开访问、`pnpm upload:r2` 是否上传成功。
 - **线上还是旧地址**：GitHub Actions 在构建时注入变量，修改仓库变量后需要重新运行 workflow 才会生效。
-- **R2_PUBLIC_BASE_URL 与 R2_KEY_PREFIX 的关系**：对象键为 `<R2_KEY_PREFIX>/<相对路径>`，因此公开地址要指向同一个前缀目录。例如 `R2_KEY_PREFIX=audio` 对应 `https://<公开域名>/audio/`。
-- **想要自定义域名**：在 R2 桶的 Settings → Custom Domains 绑定，然后把 `R2_PUBLIC_BASE_URL` 换成 `https://你的域名/audio/`。
+- **R2_PUBLIC_BASE_URL 与 R2_KEY_PREFIX 的关系**：对象键为 `<R2_KEY_PREFIX>/<相对路径>`，构建与上传脚本会自动把前缀拼到公开根地址后面。例如 `R2_PUBLIC_BASE_URL=https://pub-xxx.r2.dev/`、`R2_KEY_PREFIX=audio` 最终对应 `https://pub-xxx.r2.dev/audio/`。
+- **想要自定义域名**：在 R2 桶的 Settings → Custom Domains 绑定，然后把 `R2_PUBLIC_BASE_URL` 换成 `https://你的域名/`（同样会自动拼接前缀）。

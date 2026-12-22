@@ -87,8 +87,14 @@ if (!publicBase) {
   console.warn(
     '⚠ 尚未填写 R2_PUBLIC_BASE_URL：上传会照常进行，但前端需要该值（本地 .env 与 GitHub 仓库变量）才能从 R2 加载音频，详见 README。',
   )
-} else if (!publicBase.endsWith('/')) {
-  console.warn('⚠ R2_PUBLIC_BASE_URL 建议以 / 结尾，例如 https://pub-xxx.r2.dev/audio/')
+}
+
+/** 桶公开根地址 + 对象前缀 → 实际音频根地址（与 vite.config.ts 的拼接规则一致） */
+function effectivePublicBase() {
+  const base = publicBase.replace(/\/+$/, '')
+  if (!base) return ''
+  if (!keyPrefix || base.endsWith(`/${keyPrefix}`)) return `${base}/`
+  return `${base}/${keyPrefix}/`
 }
 
 const endpoint = `https://${accountId}.r2.cloudflarestorage.com`
@@ -271,8 +277,7 @@ async function main() {
     process.exit(1)
   }
   if (publicBase) {
-    const base = publicBase.endsWith('/') ? publicBase : `${publicBase}/`
-    console.log(`\n请在浏览器确认可访问：${base}manifest.json`)
+    console.log(`\n请在浏览器确认可访问：${effectivePublicBase()}manifest.json`)
     console.log('并确保 GitHub 仓库变量 R2_PUBLIC_BASE_URL 与本地 .env 中的值一致。')
   }
 }
